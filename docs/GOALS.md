@@ -155,7 +155,7 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Responsible agent**: Antigravity
 - **Quality gates**:
   - `pnpm typecheck`, `pnpm build`, `pnpm test`, and `pnpm run demo` all exit `0`
-- **Status**: IMPLEMENTED AND LOCALLY VERIFIED — awaiting PR #4 CI and Emerson merge approval.
+- **Status**: COMPLETED — PR [#4](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/4) merged as `d69fb2f`. The tree matches `d20e93b`. Emerson confirmed successful post-merge CI.
 - **Completion evidence**:
   - `RED` recorded 5 expected G4 failures in `tests/simulation.test.ts` while all 32 baseline tests remained green.
   - `GREEN` + `VERIFY`: implemented `POST /sim/guests/:guest/mode`, `GET /sim/guests/:guest/inbox`, `GET /bookings/:reservationId/delivery`, verified storage-checking `GET /health`, per-instance `prom-client` `GET /metrics` (7 low-cardinality metrics, no double-counted duplicate ACKs, documented restart semantics), Fastify `routerOptions.maxParamLength: 3072`, and `src/demo/run-demo.ts` (`pnpm demo`).
@@ -181,5 +181,7 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
   - `$quality-gate` full table `PASS`
   - Tracked file hygiene check `PASS`
   - Human sign-off by Emerson
-- **Status**: PENDING
-- **Completion evidence**: Pending G5 execution.
+- **Status**: Local checks passed on `d69fb2f`. Independent documentation review passed with risks (zero findings). G5 PR, CI and owner sign-off pending.
+- **Completion evidence**
+  - [Work log](./WORK_LOG.md) records G4 reconciliation, clean install, typecheck, build, 38 tests, four demo scenarios and tracked-file checks. [README](../README.md) includes the five required sections.
+  - **Handoff to Antigravity and Emerson** — review the documentation diff against `d69fb2f`. Carry forward the recorded elapsed time and add subsequent review, PR and submission time once. Confirm G5 CI and mergeability on the reviewed branch. Obtain Emerson's explicit approval before merging and separate approval before publication or submission.
