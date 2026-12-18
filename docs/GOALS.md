@@ -73,15 +73,18 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
   - `POST /bookings` validates bounded non-empty inputs (400 on bad input), returns `202 Accepted` (`reservationId`, `deliveryStatus`, `createdAt`) after durable commit without awaiting delivery, and **never** includes `confirmationCode` in response body, headers, or error payloads.
   - Same normalized `reservationId` + `guest` returns `200` with existing public status without creating duplicate booking/outbox; same `reservationId` with different `guest` returns `409 Conflict`; storage failure returns sanitized `500`/`503`.
   - `GET /:code` normalizes 5-char ASCII alphanumeric code to lowercase (`400` if malformed, `404` if unknown, `200` with booking details including `confirmationCode` and current delivery status).
-  - Covers Spec §6 **T01, T02, T03** (including 50 concurrent distinct `POST /bookings`, forced collision recovery, and forced bounded-generation exhaustion).
+  - Covers the booking API portion of Spec §6 **T01**, plus **T02**, **T03**, and booking-store **T09**. The API reads the code from the persisted booking in tests. Retrieval using the code delivered through the guest inbox is covered in G2.
 - **Responsible agent**: Codex (`$sdd-implementer`)
+- **G1 contract choices**: Trim both input strings before validation and comparison. Reservation IDs are case-sensitive and limited to 128 characters. Guest identifiers are opaque, case-sensitive strings limited to 254 characters. Reject extra fields. Lookup accepts exactly five ASCII letters or digits and normalizes to lowercase.
 - **Quality gates**:
   - TDD cycle (`RED → GREEN → REFACTOR → VERIFY`) evidenced for T01–T03
   - `pnpm typecheck` exits `0`
   - `pnpm build` exits `0`
   - `pnpm test` exits `0` using isolated temporary `DATA_DIR` per test
-- **Status**: PENDING
-- **Completion evidence**: Pending G1 execution.
+- **Status**: COMPLETED for G1 scope
+- **Completion evidence**:
+  - RED recorded 13 expected G1 failures on the G0 implementation. After implementation and refactoring, VERIFY passed the frozen install, typecheck, build, and diff check. `pnpm test` passed all 15 tests (13 G1 and 2 G0).
+  - The compiled entry point passed a local HTTP smoke check using a separate temporary `DATA_DIR`. Independent read-only review passed for race conditions, write failures, and POST confidentiality. See [docs/WORK_LOG.md](./WORK_LOG.md).
 
 ---
 
