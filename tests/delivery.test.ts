@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rename, rm, rmdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readlink, rename, rm, rmdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -69,7 +69,7 @@ class ManualClock implements DeliveryClock {
   }
 }
 
-describe('G2 reliable delivery', () => {
+describe('reliable confirmation delivery', () => {
   let dataDir: string;
   let app: FastifyInstance | undefined;
   let clock: ManualClock;
@@ -379,5 +379,191 @@ describe('G2 reliable delivery', () => {
       release.resolve();
       await transport.close();
     }
+  });
+
+  it('honors persisted retry time and never resends an acknowledged task after restart (T08)', async () => {
+    const sends: string[] = [];
+    const createTransport: DeliveryOptions['createTransport'] = (device) => ({
+      async send(message) {
+        sends.push(message.messageId);
+        return device.receive(message);
+      },
+    });
+    const { server, device } = await start({ createTransport });
+    device.setMode('offline-guest', 'OFFLINE');
+    await post(server, 'R1', 'offline-guest');
+    await post(server, 'R2', 'online-guest');
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.waitFor(100);
+    const snapshot = await tasks();
+    const deadline = clock.now() + 200;
+    expect(snapshot).toEqual([
+      expect.objectContaining({ messageId: code, status: 'PENDING', attempts: 1, nextAttemptAt: new Date(deadline).toISOString() }),
+      expect.objectContaining({ messageId: 'y8w7e', status: 'ACKNOWLEDGED', attempts: 1 }),
+    ]);
+    await server.close();
+    const reopened = await start({ createTransport });
+    await clock.fire(0);
+    await clock.fire(100);
+    await clock.waitFor(100);
+    expect(clock.now()).toBeLessThan(deadline);
+    expect(await tasks()).toEqual(snapshot);
+    expect(sends).toEqual([code, 'y8w7e']);
+    expect(await reopened.device.readInbox('online-guest')).toHaveLength(1);
+
+    await clock.fire(100);
+    await clock.fire(0);
+    await clock.waitFor(100);
+    expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    expect((await tasks())[1]).toEqual(snapshot[1]);
+    expect(sends).toEqual([code, 'y8w7e', code]);
+    expect(await reopened.device.readInbox('offline-guest')).toHaveLength(1);
+  });
+
+  it('deduplicates a lost ACK after restarting both stores before the outcome was saved (T08)', async () => {
+    const lost = deferred<unknown>();
+    const late = deferred<DeliveryAck>();
+    const sends: string[] = [];
+    const { server, device } = await start({
+      createTransport: (simulator) => ({
+        async send(message) {
+          sends.push(message.messageId);
+          try {
+            return await simulator.receive(message);
+          } catch (error: unknown) {
+            lost.resolve(error);
+            return late.promise;
+          }
+        },
+      }),
+    });
+    device.setMode('synthetic-guest', 'DROP_NEXT_ACK');
+    await post(server);
+    await clock.fire(0);
+    expect(await lost.promise).toMatchObject({ reason: 'ack_lost' });
+    const inboxFile = join(dataDir, 'guest-inbox.json');
+    const originalInbox = await readFile(inboxFile, 'utf8');
+    expect(await device.readInbox('synthetic-guest')).toHaveLength(1);
+    expect((await tasks())[0]).toMatchObject({ status: 'IN_FLIGHT', attempts: 1 });
+    await post(server, 'R2', 'second-guest');
+    await server.close();
+    expect(clock.pending()).toBe(0);
+    expect(sends).toEqual([code]);
+
+    const reopened = await start({
+      createTransport: (simulator) => ({
+        async send(message) {
+          sends.push(message.messageId);
+          return simulator.receive(message);
+        },
+      }),
+    });
+    expect(await reopened.device.readInbox('synthetic-guest')).toHaveLength(1);
+    expect(await tasks()).toEqual([
+      expect.objectContaining({ status: 'PENDING', attempts: 1 }),
+      expect.objectContaining({ status: 'PENDING', attempts: 0 }),
+    ]);
+    // Finish the stale attempt after reboot. It must not affect the reopened app.
+    late.reject(new Error('Late completion of the stopped attempt'));
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.waitFor(100);
+    expect(sends).toEqual([code, 'y8w7e', code]);
+    expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    expect((await tasks())[1]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 1 });
+    expect(await reopened.device.readInbox('synthetic-guest')).toEqual(JSON.parse(originalInbox).messages);
+    const duplicate = await reopened.device.receive({
+      messageId: code, confirmationCode: code, reservationId: 'R1', guest: 'synthetic-guest',
+    });
+    expect(duplicate).toEqual({ messageId: code });
+    expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    expect(await reopened.device.readInbox('synthetic-guest')).toHaveLength(1);
+  });
+
+  it('recovers across restart when the durable ACK commit could not be written (T08/T09)', async () => {
+    const bookingFile = join(dataDir, 'bookings.json');
+    const savedFile = join(dataDir, 'bookings-saved.json');
+    const inboxFile = join(dataDir, 'guest-inbox.json');
+    const sends: string[] = [];
+    const { server } = await start({
+      createTransport: (device) => ({
+        async send(message) {
+          sends.push(message.messageId);
+          const ack = await device.receive(message);
+          await rename(bookingFile, savedFile);
+          await mkdir(bookingFile);
+          return ack;
+        },
+      }),
+    });
+    await post(server);
+    await clock.fire(0);
+    await clock.waitFor(250);
+    const acceptedInbox = await readFile(inboxFile, 'utf8');
+    await server.close();
+    expect(clock.pending()).toBe(0);
+    await rmdir(bookingFile);
+    await rename(savedFile, bookingFile);
+    expect((await tasks())[0]).toMatchObject({ status: 'IN_FLIGHT', attempts: 1 });
+
+    const reopened = await start({
+      createTransport: (device) => ({
+        async send(message) {
+          sends.push(message.messageId);
+          return device.receive(message);
+        },
+      }),
+    });
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.waitFor(100);
+    expect(sends).toEqual([code, code]);
+    expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    expect(await readFile(inboxFile, 'utf8')).toBe(acceptedInbox);
+    expect(await reopened.device.readInbox('synthetic-guest')).toHaveLength(1);
+  });
+
+  it.each([
+    ['bookings.json', 'booking'],
+    ['guest-inbox.json', 'guest inbox'],
+  ])('fails startup on a non-ENOENT read error in %s', async (filename, label) => {
+    await mkdir(join(dataDir, filename));
+    await expect(start().then(() => undefined)).rejects.toMatchObject({
+      message: expect.stringContaining(`Unable to read ${label} persistence file`),
+      cause: expect.objectContaining({ code: 'EISDIR' }),
+    });
+    expect(clock.pending()).toBe(0);
+  });
+
+  it('rejects corrupt inbox data and preserves the existing booking and inbox bytes (T09)', async () => {
+    const { server } = await start();
+    await post(server);
+    await server.close();
+    const bookingsFile = join(dataDir, 'bookings.json');
+    const bookingsBefore = await readFile(bookingsFile, 'utf8');
+    const inboxFile = join(dataDir, 'guest-inbox.json');
+    const corruptInbox = '{"messages":[{"messageId":"x9z8q"}]}';
+    await writeFile(inboxFile, corruptInbox);
+
+    await expect(start().then(() => undefined)).rejects.toThrow('Invalid guest inbox persistence file');
+    expect(await readFile(bookingsFile, 'utf8')).toBe(bookingsBefore);
+    expect(await readFile(inboxFile, 'utf8')).toBe(corruptInbox);
+    expect(clock.pending()).toBe(0);
+  });
+
+  it.each([
+    ['bookings.json', 'booking'],
+    ['guest-inbox.json', 'guest inbox'],
+  ])('fails startup instead of treating a dangling %s link as empty storage', async (filename, label) => {
+    const path = join(dataDir, filename);
+    const missingTarget = 'missing-state.json';
+    await symlink(missingTarget, path);
+
+    await expect(start().then(() => undefined)).rejects.toThrow(`Unable to read ${label} persistence file`);
+    expect(await readlink(path)).toBe(missingTarget);
+    expect(clock.pending()).toBe(0);
   });
 });

@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { open, readFile, rename, rm } from 'node:fs/promises';
+import { lstat, open, readFile, rename, rm } from 'node:fs/promises';
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
+}
 
 export async function loadJson<T>(
   file: string, label: string, empty: T, parse: (value: unknown) => T,
@@ -8,8 +12,14 @@ export async function loadJson<T>(
   try {
     contents = await readFile(file, 'utf8');
   } catch (error: unknown) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
-      return empty;
+    if (isNotFound(error)) {
+      // readFile also returns ENOENT for a dangling symlink. Only an absent entry can start empty.
+      try {
+        await lstat(file);
+      } catch (entryError: unknown) {
+        if (isNotFound(entryError)) return empty;
+        throw new Error(`Unable to read ${label} persistence file: ${file}`, { cause: entryError });
+      }
     }
     throw new Error(`Unable to read ${label} persistence file: ${file}`, { cause: error });
   }
