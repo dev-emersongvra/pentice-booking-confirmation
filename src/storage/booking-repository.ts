@@ -43,6 +43,15 @@ function loadState(file: string): Promise<BookingState> {
   });
 }
 
+export interface DeliveryInspection {
+  readonly reservationId: string;
+  readonly status: DeliveryTask['status'];
+  readonly attempts: number;
+  readonly lastError: string | null;
+  readonly nextAttemptAt: string | null;
+  readonly acknowledgedAt: string | null;
+}
+
 // Open one repository per data file in the server process.
 export class BookingRepository {
   private readonly mutations = new MutationQueue();
@@ -62,6 +71,31 @@ export class BookingRepository {
   async findByCode(code: string): Promise<BookingDetails | undefined> {
     const booking = this.state.bookings.find((entry) => entry.confirmationCode === code);
     return booking && this.detailsFor(booking);
+  }
+
+  async findDeliveryByReservationId(reservationId: string): Promise<DeliveryInspection | undefined> {
+    const task = this.state.outbox.find((entry) => entry.reservationId === reservationId);
+    if (!task) return undefined;
+    return {
+      reservationId: task.reservationId,
+      status: task.status,
+      attempts: task.attempts,
+      lastError: task.lastError ?? null,
+      nextAttemptAt: task.status === 'ACKNOWLEDGED' ? null : task.nextAttemptAt,
+      acknowledgedAt: task.acknowledgedAt ?? null,
+    };
+  }
+
+  countPendingDeliveries(): number {
+    let count = 0;
+    for (const task of this.state.outbox) {
+      if (task.status !== 'ACKNOWLEDGED') count += 1;
+    }
+    return count;
+  }
+
+  findBookingCreatedAt(confirmationCode: string): string | undefined {
+    return this.state.bookings.find((entry) => entry.confirmationCode === confirmationCode)?.createdAt;
   }
 
   create(input: BookingInput): Promise<CreateResult> {

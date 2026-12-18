@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { DeliveryFailure, type DeliveryAck, type DeliveryMessage } from '../domain/delivery.js';
+import type { AppMetrics } from '../observability/metrics.js';
 import type { GuestInbox } from '../storage/guest-inbox.js';
 
 export type GuestMode = 'ONLINE' | 'OFFLINE' | 'DROP_NEXT_ACK';
@@ -11,6 +12,7 @@ export class GuestDevice {
     private readonly inbox: GuestInbox,
     private readonly logger: Pick<FastifyBaseLogger, 'info' | 'error'>,
     private readonly now: () => number = Date.now,
+    private readonly metrics?: Pick<AppMetrics, 'recordDuplicatePrevented'>,
   ) {}
 
   setMode(guest: string, mode: GuestMode): void {
@@ -34,7 +36,10 @@ export class GuestDevice {
       throw new DeliveryFailure('inbox_storage');
     }
     if (result === 'conflict') throw new DeliveryFailure('message_conflict');
-    if (result === 'duplicate') this.logger.info({ event: 'duplicate_suppressed' }, 'Duplicate confirmation suppressed');
+    if (result === 'duplicate') {
+      this.logger.info({ event: 'duplicate_suppressed' }, 'Duplicate confirmation suppressed');
+      this.metrics?.recordDuplicatePrevented();
+    }
 
     // Consume this setting once, even if two receives were waiting on the inbox queue.
     if (setting?.mode === 'DROP_NEXT_ACK' && this.modes.get(message.guest) === setting) {

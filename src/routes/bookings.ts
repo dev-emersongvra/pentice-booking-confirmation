@@ -1,9 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import { bookingInputSchema } from '../domain/booking.js';
 import { lookupCodeSchema } from '../domain/confirmation-code.js';
+import type { AppMetrics } from '../observability/metrics.js';
 import type { BookingRepository } from '../storage/booking-repository.js';
 
-export function registerBookingRoutes(app: FastifyInstance, repository: BookingRepository): void {
+export function registerBookingRoutes(
+  app: FastifyInstance,
+  repository: BookingRepository,
+  metrics?: Pick<AppMetrics, 'recordBookingCreated'>,
+): void {
   app.post('/bookings', {
     errorHandler(error, request, reply) {
       if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
@@ -26,6 +31,7 @@ export function registerBookingRoutes(app: FastifyInstance, repository: BookingR
       const { reservationId, deliveryStatus, createdAt } = result.details;
       if (result.kind === 'created') {
         request.log.info({ event: 'booking_created' }, 'Booking persisted');
+        metrics?.recordBookingCreated();
       }
       return reply.code(result.kind === 'created' ? 202 : 200).send({ reservationId, deliveryStatus, createdAt });
     } catch {

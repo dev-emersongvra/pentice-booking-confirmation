@@ -3,6 +3,7 @@ import type { DeliveryTask } from '../domain/booking.js';
 import {
   DeliveryFailure, type DeliveryFailureReason, type DeliveryOutcome, type DeliveryTransport,
 } from '../domain/delivery.js';
+import type { AppMetrics } from '../observability/metrics.js';
 import type { BookingRepository } from '../storage/booking-repository.js';
 
 export interface DeliveryClock {
@@ -41,7 +42,15 @@ export class DeliveryWorker {
     private readonly logger: Pick<FastifyBaseLogger, 'info' | 'error'>,
     private readonly clock: DeliveryClock = systemClock,
     private readonly random: () => number = Math.random,
+    private readonly metrics?: Pick<
+      AppMetrics,
+      'recordDeliveryAttempt' | 'recordDeliveryRetry' | 'recordConfirmationAcknowledged'
+    >,
   ) {}
+
+  isRunning(): boolean {
+    return this.running;
+  }
 
   start(): void {
     if (this.running || this.stopping) return;
@@ -89,6 +98,7 @@ export class DeliveryWorker {
       if (!task || !this.running) return pollInterval;
 
       this.logger.info({ event: 'delivery_attempt', attempts: task.attempts }, 'Attempting confirmation delivery');
+      this.metrics?.recordDeliveryAttempt();
       const result = await this.send(task);
       if (result.kind === 'interrupted') return pollInterval;
 
@@ -105,10 +115,16 @@ export class DeliveryWorker {
     this.pendingOutcome = undefined;
     if (outcome.kind === 'acknowledged') {
       this.logger.info({ event: 'confirmation_acknowledged', attempts: task.attempts }, 'Confirmation acknowledged');
+      const createdAt = this.repository.findBookingCreatedAt(task.messageId);
+      const durationSeconds = createdAt !== undefined
+        ? Math.max(0, (Date.parse(outcome.at) - Date.parse(createdAt)) / 1_000)
+        : 0;
+      this.metrics?.recordConfirmationAcknowledged(durationSeconds);
     } else {
       this.logger.info({
         event: 'delivery_retry_scheduled', attempts: task.attempts, reason: outcome.reason, nextAttemptAt: outcome.at,
       }, 'Confirmation will be retried');
+      this.metrics?.recordDeliveryRetry();
     }
     return 0;
   }
