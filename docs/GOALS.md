@@ -134,7 +134,7 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Quality gates**:
   - `pnpm typecheck`, `pnpm build`, and `pnpm test` (T01–T09) exit `0`
   - Written read-only audit report with file/line verification and `PASS` status
-- **Status**: IMPLEMENTED AND LOCALLY VERIFIED. PR CI and owner merge approval are required for integration.
+- **Status**: COMPLETED — PR [#3](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/3) integrated at `c34d21f` after Node.js 22 CI passed on `1bfcec0`.
 - **Completion evidence**:
   - T08 verifies persisted retry deadlines, terminal acknowledgements, lost ACK before outcome persistence, and restart after an ACK write failure. Restarted consumers retain one guest-visible entry per message.
   - T09 and startup tests cover failed writes and queue recovery, corrupt state preservation, non-`ENOENT` read errors, and refusal of dangling persistence links. Frozen install, typecheck, build, 32 tests, and diff check passed.
@@ -155,8 +155,13 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Responsible agent**: Antigravity
 - **Quality gates**:
   - `pnpm typecheck`, `pnpm build`, `pnpm test`, and `pnpm run demo` all exit `0`
-- **Status**: PENDING
-- **Completion evidence**: Pending G4 execution.
+- **Status**: IMPLEMENTED AND LOCALLY VERIFIED — awaiting PR #4 CI and Emerson merge approval.
+- **Completion evidence**:
+  - `RED` recorded 5 expected G4 failures in `tests/simulation.test.ts` while all 32 baseline tests remained green.
+  - `GREEN` + `VERIFY`: implemented `POST /sim/guests/:guest/mode`, `GET /sim/guests/:guest/inbox`, `GET /bookings/:reservationId/delivery`, verified storage-checking `GET /health`, per-instance `prom-client` `GET /metrics` (7 low-cardinality metrics, no double-counted duplicate ACKs, documented restart semantics), Fastify `routerOptions.maxParamLength: 3072`, and `src/demo/run-demo.ts` (`pnpm demo`).
+  - Verified all 6 structured Pino events (`booking_created`, `storage_error`, `delivery_attempt`, `delivery_retry_scheduled`, `confirmation_acknowledged`, `duplicate_suppressed`) with zero guest contact or confirmation code leaks.
+  - `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build`, `pnpm test` (38 passed across 4 files), `pnpm demo` (all 4 scenarios passed with temp `DATA_DIR` cleanup), and `git diff --check` all exited `0`.
+  - Independent read-only G4 audit completed with **0 Critical / 0 High** findings; pre-PR `WORK_LOG.md` sync and disabled-worker `/health` test added and re-verified (`BookingRepository` wall-clock `createdAt` intentionally preserved per T08 ordering in `tests/delivery.test.ts:474`). See [docs/WORK_LOG.md](./WORK_LOG.md).
 
 ---
 

@@ -9,9 +9,12 @@ const bookingInputFields = {
   guest: guest.refine(normalized),
 };
 
+export const reservationIdParamSchema = z.string().trim().pipe(reservationId);
+export const guestParamSchema = z.string().trim().pipe(guest);
+
 export const bookingInputSchema = z.strictObject({
-  reservationId: z.string().trim().pipe(reservationId),
-  guest: z.string().trim().pipe(guest),
+  reservationId: reservationIdParamSchema,
+  guest: guestParamSchema,
 });
 
 export const bookingSchema = z.strictObject({

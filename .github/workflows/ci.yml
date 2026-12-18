@@ -41,3 +41,6 @@ jobs:
 
       - name: Run automated tests
         run: pnpm test
+
+      - name: Run reproducible demo
+        run: pnpm run demo
