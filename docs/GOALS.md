@@ -112,7 +112,7 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Quality gates**:
   - Deterministic timer/clock tests passing for T04–T07 (no flaky real-wall-clock sleeps)
   - `pnpm typecheck`, `pnpm build`, and `pnpm test` exit `0`
-- **Status**: IMPLEMENTED AND LOCALLY VERIFIED. PR CI and owner merge approval are required for integration.
+- **Status**: COMPLETED — PR [#2](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/2) integrated at `fe05111` after Node.js 22 CI passed on the reviewed head `e2f6ac2`.
 - **Completion evidence**:
   - T01 through the guest inbox and T04–T07 pass. Also verified capped backoff, failed inbox writes, failed ACK commits, deduplication under concurrent receives, late transport settlement, and shutdown with startup reclamation of an interrupted task.
   - Local frozen install, typecheck, build, 24 tests, diff check, and two compiled entry-point smoke checks passed. Independent review found zero Critical or High issues. Both low findings about lifecycle evidence were covered by a dedicated transport test and the occupied-port smoke check. See [docs/WORK_LOG.md](./WORK_LOG.md).
@@ -134,8 +134,11 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Quality gates**:
   - `pnpm typecheck`, `pnpm build`, and `pnpm test` (T01–T09) exit `0`
   - Written read-only audit report with file/line verification and `PASS` status
-- **Status**: PENDING
-- **Completion evidence**: Pending G3 execution.
+- **Status**: IMPLEMENTED AND LOCALLY VERIFIED. PR CI and owner merge approval are required for integration.
+- **Completion evidence**:
+  - T08 verifies persisted retry deadlines, terminal acknowledgements, lost ACK before outcome persistence, and restart after an ACK write failure. Restarted consumers retain one guest-visible entry per message.
+  - T09 and startup tests cover failed writes and queue recovery, corrupt state preservation, non-`ENOENT` read errors, and refusal of dangling persistence links. Frozen install, typecheck, build, 32 tests, and diff check passed.
+  - Independent read-only review passed all six reliability vectors with zero findings. See [docs/WORK_LOG.md](./WORK_LOG.md).
 
 ---
 
