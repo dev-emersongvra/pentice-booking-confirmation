@@ -17,6 +17,13 @@ RED → GREEN → REFACTOR → VERIFY → REVIEW
 4. **VERIFY**: Execute `pnpm typecheck`, `pnpm build`, and `pnpm test` (via `$quality-gate`). Never claim completion without actual command output and exit code `0`.
 5. **REVIEW**: Perform an independent read-only audit (`$code-auditor` / QA session) against `docs/SPEC.md` checking concurrency, persistence failures, lock discipline, and confidentiality invariants.
 
+## Pull Request & Merge Policy
+
+Every completed goal (`G1`–`G5`) must be integrated into `main` via a Pull Request:
+- **Branching**: Originate every new goal branch from the latest integrated `main`. Never commit directly to `main`, force-push, or rewrite history.
+- **9 Merge Quality Gates**: (1) All goal acceptance criteria satisfied, (2) GitHub Actions CI green (`.github/workflows/ci.yml` on Node.js 22 + `pnpm`), (3) local `pnpm typecheck`, `pnpm build`, and `pnpm test` green, (4) independent read-only review completed, (5) zero unresolved `CRITICAL` or `HIGH` findings, (6) zero merge conflicts, (7) docs & goal completion evidence updated, (8) actual execution time & AI usage recorded in `docs/WORK_LOG.md`, and (9) **explicit merge approval from Emerson**.
+- **Merge Strategy**: Merge Commit (`gh pr merge --merge`) only after owner approval, preserving full commit history, followed by local `main` synchronization before starting the next goal.
+
 ## File Ownership Boundaries
 
 One writer per file per goal phase to eliminate merge conflicts and overlapping edits:
