@@ -24,9 +24,12 @@ export function registerBookingRoutes(app: FastifyInstance, repository: BookingR
         return reply.code(409).send({ error: 'Reservation already exists for another guest' });
       }
       const { reservationId, deliveryStatus, createdAt } = result.details;
+      if (result.kind === 'created') {
+        request.log.info({ event: 'booking_created' }, 'Booking persisted');
+      }
       return reply.code(result.kind === 'created' ? 202 : 200).send({ reservationId, deliveryStatus, createdAt });
     } catch {
-      request.log.error({ event: 'booking_create_failed' }, 'Booking creation failed');
+      request.log.error({ event: 'storage_error', operation: 'create_booking' }, 'Booking creation failed');
       return reply.code(503).send({ error: 'Booking unavailable' });
     }
   });
