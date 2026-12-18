@@ -88,7 +88,7 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
   - `pnpm typecheck` exits `0`
   - `pnpm build` exits `0`
   - `pnpm test` exits `0` using isolated temporary `DATA_DIR` per test
-- **Status**: COMPLETED — PR [#1](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/1) READY FOR MERGE (awaiting Emerson approval)
+- **Status**: COMPLETED — PR [#1](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/1) integrated at `0448fd1`. Git trees matched the reviewed head `a6a2fbb` after the squash merge.
 - **Completion evidence**:
   - RED recorded 13 expected G1 failures on the G0 implementation. After implementation and refactoring, VERIFY passed the frozen install, typecheck, build, and diff check. `pnpm test` passed all 15 tests (13 G1 and 2 G0).
   - The compiled entry point passed a local HTTP smoke check using a separate temporary `DATA_DIR`.
@@ -112,8 +112,10 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Quality gates**:
   - Deterministic timer/clock tests passing for T04–T07 (no flaky real-wall-clock sleeps)
   - `pnpm typecheck`, `pnpm build`, and `pnpm test` exit `0`
-- **Status**: PENDING
-- **Completion evidence**: Pending G2 execution.
+- **Status**: IMPLEMENTED AND LOCALLY VERIFIED. PR CI and owner merge approval are required for integration.
+- **Completion evidence**:
+  - T01 through the guest inbox and T04–T07 pass. Also verified capped backoff, failed inbox writes, failed ACK commits, deduplication under concurrent receives, late transport settlement, and shutdown with startup reclamation of an interrupted task.
+  - Local frozen install, typecheck, build, 24 tests, diff check, and two compiled entry-point smoke checks passed. Independent review found zero Critical or High issues. Both low findings about lifecycle evidence were covered by a dedicated transport test and the occupied-port smoke check. See [docs/WORK_LOG.md](./WORK_LOG.md).
 
 ---
 

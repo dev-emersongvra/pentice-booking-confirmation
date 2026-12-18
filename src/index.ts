@@ -5,6 +5,7 @@ async function main(): Promise<void> {
   const config = parseConfig(process.env);
   const app = buildApp({
     dataDir: config.dataDir,
+    delivery: {},
     logger: config.logLevel === 'silent' ? false : { level: config.logLevel },
   });
 
@@ -21,9 +22,9 @@ async function main(): Promise<void> {
     try {
       await app.close();
       process.exitCode = 0;
-    } catch (error: unknown) {
+    } catch {
       app.log.error(
-        { event: 'server_shutdown_error', err: error },
+        { event: 'server_shutdown_error' },
         'Error during graceful shutdown',
       );
       process.exitCode = 1;
@@ -37,7 +38,14 @@ async function main(): Promise<void> {
     void shutdown('SIGTERM');
   });
 
-  await app.listen({ host: config.host, port: config.port });
+  try {
+    await app.listen({ host: config.host, port: config.port });
+  } catch (error: unknown) {
+    await app.close().catch(() => {
+      app.log.error({ event: 'server_shutdown_error' }, 'Error closing server after startup failure');
+    });
+    throw error;
+  }
 }
 
 main().catch((error: unknown) => {

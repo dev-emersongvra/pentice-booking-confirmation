@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -8,6 +7,8 @@ import {
 import {
   confirmationCodeSchema, generateConfirmationCode, type CodeGenerator,
 } from '../domain/confirmation-code.js';
+import type { DeliveryOutcome } from '../domain/delivery.js';
+import { commitJson, loadJson, MutationQueue } from './json-file.js';
 
 const maxCodeAttempts = 100;
 const stateSchema = z.strictObject({
@@ -32,47 +33,19 @@ function hasMatchingTasks({ bookings, outbox }: BookingState): boolean {
     });
 }
 
-async function loadState(file: string): Promise<BookingState> {
-  let contents: string;
-  try {
-    contents = await readFile(file, 'utf8');
-  } catch (error: unknown) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
-      return { bookings: [], outbox: [] };
-    }
-    throw new Error(`Unable to read booking persistence file: ${file}`, { cause: error });
-  }
-
-  try {
-    const state = stateSchema.parse(JSON.parse(contents));
+function loadState(file: string): Promise<BookingState> {
+  return loadJson(file, 'booking', { bookings: [], outbox: [] }, (value) => {
+    const state = stateSchema.parse(value);
     if (!hasMatchingTasks(state)) {
       throw new Error('Bookings and outbox tasks must match one-to-one with unique identifiers');
     }
     return state;
-  } catch (error: unknown) {
-    throw new Error(`Invalid booking persistence file: ${file}`, { cause: error });
-  }
-}
-
-async function commitState(file: string, state: BookingState): Promise<void> {
-  const tempFile = `${file}.tmp.${randomUUID()}`;
-  const handle = await open(tempFile, 'wx', 0o600);
-  try {
-    try {
-      await handle.writeFile(JSON.stringify(state), 'utf8');
-    } finally {
-      await handle.close();
-    }
-    await rename(tempFile, file);
-  } catch (error: unknown) {
-    await rm(tempFile, { force: true }).catch(() => undefined);
-    throw error;
-  }
+  });
 }
 
 // Open one repository per data file in the server process.
 export class BookingRepository {
-  private mutationTail = Promise.resolve();
+  private readonly mutations = new MutationQueue();
 
   private constructor(
     private readonly file: string,
@@ -92,9 +65,70 @@ export class BookingRepository {
   }
 
   create(input: BookingInput): Promise<CreateResult> {
-    const mutation = this.mutationTail.then(() => this.createBooking(input));
-    this.mutationTail = mutation.then(() => undefined, () => undefined);
-    return mutation;
+    return this.mutations.run(() => this.createBooking(input));
+  }
+
+  reclaimInterrupted(now: string): Promise<void> {
+    return this.mutations.run(async () => {
+      if (!this.state.outbox.some((task) => task.status === 'IN_FLIGHT')) return;
+      const outbox = this.state.outbox.map((task): DeliveryTask => task.status === 'IN_FLIGHT'
+        ? { ...task, status: 'PENDING', nextAttemptAt: now }
+        : task);
+      await this.commit({ ...this.state, outbox });
+    });
+  }
+
+  claimDue(now: number): Promise<DeliveryTask | undefined> {
+    return this.mutations.run(async () => {
+      let index = -1;
+      let oldest = Infinity;
+      for (const [cursor, task] of this.state.outbox.entries()) {
+        const due = Date.parse(task.nextAttemptAt);
+        if (task.status === 'PENDING' && due <= now && due < oldest) {
+          oldest = due;
+          index = cursor;
+        }
+      }
+      const task = this.state.outbox[index];
+      if (!task) return undefined;
+
+      const claimed: DeliveryTask = { ...task, status: 'IN_FLIGHT', attempts: task.attempts + 1 };
+      await this.replaceTask(index, claimed);
+      return { ...claimed };
+    });
+  }
+
+  finishAttempt(claim: DeliveryTask, outcome: DeliveryOutcome): Promise<void> {
+    return this.mutations.run(async () => {
+      const index = this.state.outbox.findIndex((task) => task.messageId === claim.messageId);
+      const current = this.state.outbox[index];
+      if (!current || current.status !== 'IN_FLIGHT' || current.attempts !== claim.attempts) {
+        throw new Error('Delivery outcome does not match the active claim');
+      }
+
+      const next: DeliveryTask = { ...current };
+      if (outcome.kind === 'acknowledged') {
+        next.status = 'ACKNOWLEDGED';
+        next.acknowledgedAt = outcome.at;
+        delete next.lastError;
+      } else {
+        next.status = 'PENDING';
+        next.nextAttemptAt = outcome.at;
+        next.lastError = outcome.reason;
+      }
+      await this.replaceTask(index, next);
+    });
+  }
+
+  private async replaceTask(index: number, task: DeliveryTask): Promise<void> {
+    const outbox = [...this.state.outbox];
+    outbox[index] = task;
+    await this.commit({ ...this.state, outbox });
+  }
+
+  private async commit(nextState: BookingState): Promise<void> {
+    await commitJson(this.file, nextState);
+    this.state = nextState;
   }
 
   private async createBooking(input: BookingInput): Promise<CreateResult> {
@@ -116,8 +150,7 @@ export class BookingRepository {
       bookings: [...this.state.bookings, booking],
       outbox: [...this.state.outbox, task],
     };
-    await commitState(this.file, nextState);
-    this.state = nextState;
+    await this.commit(nextState);
     return { kind: 'created', details: { ...booking, deliveryStatus: task.status } };
   }
 
