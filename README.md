@@ -37,4 +37,4 @@ Deliberate exclusions per spec: database, real messaging services, multi-instanc
 
 ## TIME SPENT
 
-Total through Repository Synchronization (G0 + G1): **~35 min 54 sec** (~20 min reconstructed pre-repo estimate for requirement analysis, architecture selection, Gemini proposal review, technical specification, and AI-assisted development strategy, plus ~15 min 54 sec observed in-repo execution across Antigravity and Codex sessions on 2026-12-18). Maximum challenge budget: 240 minutes total (**~204 min 06 sec** remaining, with 20 min reserved for G5). See `docs/WORK_LOG.md` for details.
+Total through G1 PR & Merge Readiness: **~42 min 01 sec** (~20 min reconstructed pre-repo estimate for requirement analysis, architecture selection, Gemini proposal review, technical specification, and AI-assisted development strategy, plus ~22 min 01 sec observed in-repo execution across Antigravity and Codex sessions on 2026-12-18). Maximum challenge budget: 240 minutes total (**~197 min 59 sec** remaining, with 20 min reserved for G5). See `docs/WORK_LOG.md` for details.

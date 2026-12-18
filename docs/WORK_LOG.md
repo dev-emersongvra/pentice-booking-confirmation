@@ -11,9 +11,10 @@ Timezone: America/El_Salvador (UTC-06:00). Window starts Dec 18 13:03; deadline 
 | 2026-12-18 | 16:11:15 | 16:18:42 | 7 min 27 sec | G1 — Booking Management through verification, review, and evidence logging | Codex (GPT-6, session reasoning effort not exposed) and overlapping read-only audit | Verified clean G0 at `b69a9e4`; local `feat/g1-booking-management`; committed at `08957a5` |
 | 2026-12-18 | 16:20:17 | 16:21:10 | ~0.9 | Record confirmed 20-min reconstructed pre-repo planning estimate | Antigravity — Gemini Helium (Medium), single agent | Updated `docs/WORK_LOG.md` and `README.md` |
 | 2026-12-18 | 16:28:02 | 16:30:45 | ~2.7 | Repository Synchronization: verify `gh` auth, `PRIVATE` visibility, `origin`, secret/artifact scan, commit work-log updates, push G0+G1 history on `feat/g1-booking-management`, verify remote SHA | Antigravity — Gemini Carbon (Medium), single agent | Verified via `gh repo view`, `git ls-remote`, `pnpm typecheck`, and `pnpm test` |
+| 2026-12-18 | 16:33:38 | 16:39:45 | ~6.1 | G1 PR & Merge Readiness: establish `main` from G0 (`b69a9e4`), add `.github/workflows/ci.yml` (Node 22 + `pnpm`) and PR/Merge policy docs, open PR #1 targeting `main`, verify GitHub Actions CI green, run independent read-only G1 audit | Antigravity — Gemini Carbon (Medium) + parallel read-only `research` subagent (`16:34:17–16:38:34`, 4m 17s overlapping) | PR #1 `MERGEABLE`/`CLEAN`, GitHub Actions CI `SUCCESS` on Node 22, independent audit `PASS` (0 Critical/High/Medium); awaiting Emerson merge approval |
 
-Total through Repository Synchronization: **~35 min 54 sec** (~20 min reconstructed pre-repo estimate + ~15 min 54 sec observed across in-repo sessions). The overlapping G1 audit is included once.
-Remaining budget: **~204 min 06 sec** (`240 min - 35 min 54 sec`), with **20 min** reserved for G5 release readiness (**~184 min 06 sec** available before reserve).
+Total through G1 PR & Merge Readiness: **~42 min 01 sec** (~20 min reconstructed pre-repo estimate + ~22 min 01 sec observed across in-repo sessions; overlapping subagent wall-clock counted once, raw subagent duration 4m 17s disclosed).
+Remaining budget: **~197 min 59 sec** (`240 min - 42 min 01 sec`), with **20 min** reserved for G5 release readiness (**~177 min 59 sec** available before reserve).
 
 ## AI activity (known so far)
 | Tool / Model / Effort | Actual work | Human verification / follow-up |
@@ -25,6 +26,7 @@ Remaining budget: **~204 min 06 sec** (`240 min - 35 min 54 sec`), with **20 min
 | Codex — GPT-6 (session reasoning effort not exposed) | G1 tests, models, cryptographic code generator, JSON repository, HTTP routes, and local verification. | Independent read-only audit and G1 handoff recorded below. |
 | Codex auditor — GPT-6.1 Sol (configured medium) | Fresh read-only G1 audit, 16:17:37–16:18:05 (28 seconds), overlapping the G1 session. Checked API contracts, races, failed persistence, restart loading, and POST code confidentiality. | PASS. Re-ran `pnpm test` (15 passed), `pnpm typecheck`, and `git diff --check`, all exit `0`. Initial check attempts exited `127` because `pnpm` was absent from the audit PATH. The corrected PATH used Node `v24.24.0`. |
 | Antigravity — Gemini Helium (Medium) & Gemini Carbon (Medium) | Recorded Emerson's 20-min reconstructed pre-repo planning estimate; verified GitHub auth (`dev-emersongvra`), `PRIVATE` visibility, `origin` remote, secret/artifact hygiene across G0 (`b69a9e4`) and G1 (`08957a5`), and synchronized `feat/g1-booking-management` to GitHub. | Remote SHA verified identical to local `HEAD`; repository remains `PRIVATE`. |
+| Antigravity — Gemini Carbon (Medium) + Read-Only Auditor Subagent | Established `main` at G0 baseline (`b69a9e4`), added `.github/workflows/ci.yml` (Ubuntu + Node.js 22 + `pnpm`), codified PR/Merge Policy in `AGENTS.md` and `docs/GOALS.md`, created PR #1 (`feat/g1-booking-management` → `main`), verified GitHub Actions CI `SUCCESS`, and completed fresh read-only independent G1 audit (`PASS`: 0 Critical/High/Medium, 3 Low cross-phase notes for G2–G4). | Merge readiness `READY`; paused awaiting explicit merge approval from Emerson. |
 
 ### G1 live evidence
 

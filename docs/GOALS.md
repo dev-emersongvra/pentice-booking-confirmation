@@ -88,10 +88,12 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
   - `pnpm typecheck` exits `0`
   - `pnpm build` exits `0`
   - `pnpm test` exits `0` using isolated temporary `DATA_DIR` per test
-- **Status**: COMPLETED for G1 scope
+- **Status**: COMPLETED — PR [#1](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/1) READY FOR MERGE (awaiting Emerson approval)
 - **Completion evidence**:
   - RED recorded 13 expected G1 failures on the G0 implementation. After implementation and refactoring, VERIFY passed the frozen install, typecheck, build, and diff check. `pnpm test` passed all 15 tests (13 G1 and 2 G0).
-  - The compiled entry point passed a local HTTP smoke check using a separate temporary `DATA_DIR`. Independent read-only review passed for race conditions, write failures, and POST confidentiality. See [docs/WORK_LOG.md](./WORK_LOG.md).
+  - The compiled entry point passed a local HTTP smoke check using a separate temporary `DATA_DIR`.
+  - Established `main` at G0 baseline `b69a9e4`, opened PR [#1](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/1) (`feat/g1-booking-management` → `main`), and verified GitHub Actions CI (`Typecheck, Build & Test (Node 22 + pnpm)`) `SUCCESS` on Ubuntu + Node.js 22.
+  - Independent read-only audits passed with **0 Critical / 0 High / 0 Medium** findings (both Codex auditor GPT-6.1 Sol and fresh Antigravity read-only `Independent G1 Code Auditor` session; 3 non-blocking `LOW` cross-phase notes recorded for G2–G4: `maxParamLength: 1024`, Spec §7 Pino event names in Codex-owned routes, and non-`ENOENT` startup read test). See [docs/WORK_LOG.md](./WORK_LOG.md).
 
 ---
 
