@@ -17,6 +17,13 @@ RED → GREEN → REFACTOR → VERIFY → REVIEW
 4. **VERIFY**: Execute `pnpm typecheck`, `pnpm build`, and `pnpm test` (via `$quality-gate`). Never claim completion without actual command output and exit code `0`.
 5. **REVIEW**: Perform an independent read-only audit (`$code-auditor` / QA session) against `docs/SPEC.md` checking concurrency, persistence failures, lock discipline, and confidentiality invariants.
 
+## Pull Request & Merge Policy
+
+Every completed goal (`G1`–`G5`) must be integrated into `main` via a Pull Request:
+- **Branching**: Originate every new goal branch from the latest integrated `main`. Never commit directly to `main`, force-push, or rewrite history.
+- **9 Merge Quality Gates**: (1) All goal acceptance criteria satisfied, (2) GitHub Actions CI green (`.github/workflows/ci.yml` on Node.js 22 + `pnpm`), (3) local `pnpm typecheck`, `pnpm build`, and `pnpm test` green, (4) independent read-only review completed, (5) zero unresolved `CRITICAL` or `HIGH` findings, (6) zero merge conflicts, (7) docs & goal completion evidence updated, (8) actual execution time & AI usage recorded in `docs/WORK_LOG.md`, and (9) **explicit merge approval from Emerson**.
+- **Merge Strategy**: Merge Commit (`gh pr merge --merge`) only after owner approval, preserving full commit history, followed by local `main` synchronization before starting the next goal.
+
 ## File Ownership Boundaries
 
 One writer per file per goal phase to eliminate merge conflicts and overlapping edits:
@@ -73,15 +80,20 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
   - `POST /bookings` validates bounded non-empty inputs (400 on bad input), returns `202 Accepted` (`reservationId`, `deliveryStatus`, `createdAt`) after durable commit without awaiting delivery, and **never** includes `confirmationCode` in response body, headers, or error payloads.
   - Same normalized `reservationId` + `guest` returns `200` with existing public status without creating duplicate booking/outbox; same `reservationId` with different `guest` returns `409 Conflict`; storage failure returns sanitized `500`/`503`.
   - `GET /:code` normalizes 5-char ASCII alphanumeric code to lowercase (`400` if malformed, `404` if unknown, `200` with booking details including `confirmationCode` and current delivery status).
-  - Covers Spec §6 **T01, T02, T03** (including 50 concurrent distinct `POST /bookings`, forced collision recovery, and forced bounded-generation exhaustion).
+  - Covers the booking API portion of Spec §6 **T01**, plus **T02**, **T03**, and booking-store **T09**. The API reads the code from the persisted booking in tests. Retrieval using the code delivered through the guest inbox is covered in G2.
 - **Responsible agent**: Codex (`$sdd-implementer`)
+- **G1 contract choices**: Trim both input strings before validation and comparison. Reservation IDs are case-sensitive and limited to 128 characters. Guest identifiers are opaque, case-sensitive strings limited to 254 characters. Reject extra fields. Lookup accepts exactly five ASCII letters or digits and normalizes to lowercase.
 - **Quality gates**:
   - TDD cycle (`RED → GREEN → REFACTOR → VERIFY`) evidenced for T01–T03
   - `pnpm typecheck` exits `0`
   - `pnpm build` exits `0`
   - `pnpm test` exits `0` using isolated temporary `DATA_DIR` per test
-- **Status**: PENDING
-- **Completion evidence**: Pending G1 execution.
+- **Status**: COMPLETED — PR [#1](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/1) READY FOR MERGE (awaiting Emerson approval)
+- **Completion evidence**:
+  - RED recorded 13 expected G1 failures on the G0 implementation. After implementation and refactoring, VERIFY passed the frozen install, typecheck, build, and diff check. `pnpm test` passed all 15 tests (13 G1 and 2 G0).
+  - The compiled entry point passed a local HTTP smoke check using a separate temporary `DATA_DIR`.
+  - Established `main` at G0 baseline `b69a9e4`, opened PR [#1](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/1) (`feat/g1-booking-management` → `main`), and verified GitHub Actions CI (`Typecheck, Build & Test (Node 22 + pnpm)`) `SUCCESS` on Ubuntu + Node.js 22.
+  - Independent read-only audits passed with **0 Critical / 0 High / 0 Medium** findings (both Codex auditor GPT-6.1 Sol and fresh Antigravity read-only `Independent G1 Code Auditor` session; 3 non-blocking `LOW` cross-phase notes recorded for G2–G4: `maxParamLength: 1024`, Spec §7 Pino event names in Codex-owned routes, and non-`ENOENT` startup read test). See [docs/WORK_LOG.md](./WORK_LOG.md).
 
 ---
 

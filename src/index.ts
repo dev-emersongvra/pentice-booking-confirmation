@@ -4,6 +4,7 @@ import { parseConfig } from './config.js';
 async function main(): Promise<void> {
   const config = parseConfig(process.env);
   const app = buildApp({
+    dataDir: config.dataDir,
     logger: config.logLevel === 'silent' ? false : { level: config.logLevel },
   });
 
