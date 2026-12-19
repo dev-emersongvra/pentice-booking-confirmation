@@ -118,8 +118,10 @@ The [work log](docs/WORK_LOG.md) counts overlapping reviews once. Figures includ
 | G4 implementation and audit | 15:39 |
 | G4 owner review and integration | 3:49 |
 | Allowance already included in the owner's G4 estimate | 0:49 |
+| Additional active G4 work (owner estimate) | 5:00 |
 | G5 local validation, documentation and review | 3:23 |
 | G5 PR delivery and CI verification | 1:58 |
-| Final documentation through local review (observed interval) | 2:32 |
+| Additional active G5 work (owner estimate) | 10:00 |
+| Final documentation and owner time reconciliation (observed interval) | 4:36 |
 
-The estimated total through final documentation review is **~94m 40s** of 240 minutes. PR #4’s opening and CI completion fall within the reported 50-second delivery window. The estimate already carries a 49-second G4 allowance, so the window is recorded without a second charge. Additional owner time is pending confirmation. See the [work log](docs/WORK_LOG.md#reconciled-time) for the calculation.
+The estimated total through final documentation review is **~111m 44s** of 240 minutes, including 15 minutes of additional active work confirmed by Emerson. PR #4’s opening and CI completion fall within the reported 50-second delivery window. The estimate already carries a 49-second G4 allowance, so the window is recorded without a second charge. See the [work log](docs/WORK_LOG.md#reconciled-time) for the calculation.
