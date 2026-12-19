@@ -8,6 +8,7 @@ import type { DeliveryTask } from '../src/domain/booking.js';
 import type { DeliveryAck } from '../src/domain/delivery.js';
 import type { GuestDevice } from '../src/simulator/guest-device.js';
 import { SimulatedTransport } from '../src/simulator/transport.js';
+import * as jsonFile from '../src/storage/json-file.js';
 import type { DeliveryClock } from '../src/worker/delivery-worker.js';
 
 function deferred<T>() {
@@ -188,6 +189,66 @@ describe('reliable confirmation delivery', () => {
       await clock.waitFor(0);
       expect(await device.readInbox(guest)).toMatchObject([{ deliveredTo: sms, messageId: code }]);
       expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    } finally {
+      release.resolve();
+    }
+  });
+
+  it('commits an admitted receipt before a queued contact update and replays its lost ACK', async () => {
+    const { server, device } = await start();
+    expect((await putContact(server, email)).statusCode).toBe(204);
+    device.setMode(guest, 'DROP_NEXT_ACK');
+    await post(server);
+
+    const inboxFile = join(dataDir, 'guest-inbox.json');
+    const admitted = deferred<void>();
+    const release = deferred<void>();
+    const updateQueued = deferred<void>();
+    const commitJson = jsonFile.commitJson;
+    let inboxWrites = 0;
+    vi.spyOn(jsonFile, 'commitJson').mockImplementation(async (file, state) => {
+      if (file === inboxFile && ++inboxWrites === 1) {
+        admitted.resolve();
+        await release.promise;
+      }
+      await commitJson(file, state);
+    });
+
+    const setContact = device.setContact.bind(device);
+    vi.spyOn(device, 'setContact').mockImplementation((guestId, contact) => {
+      const pending = setContact(guestId, contact);
+      updateQueued.resolve();
+      return pending;
+    });
+
+    try {
+      await clock.fire(0);
+      await admitted.promise;
+      const update = putContact(server, sms);
+      await updateQueued.promise;
+      expect(inboxWrites).toBe(1);
+      expect(device.contactRevision(guest)).toBe(1);
+      expect(await device.readInbox(guest)).toEqual([]);
+
+      release.resolve();
+      expect((await update).statusCode).toBe(204);
+      await clock.waitFor(0);
+      expect((await tasks())[0]).toMatchObject({ status: 'PENDING', lastError: 'ack_lost', attempts: 1 });
+      const receipt = await device.readInbox(guest);
+      expect(receipt).toMatchObject([{ deliveredTo: email, messageId: code }]);
+      const persisted = await readFile(inboxFile, 'utf8');
+      expect(JSON.parse(persisted)).toMatchObject({
+        contacts: [{ guest, revision: 2, contact: sms }],
+        messages: receipt,
+      });
+
+      clock.advance(1_000);
+      await clock.fire(0);
+      await clock.waitFor(0);
+      expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+      expect(await device.readInbox(guest)).toEqual(receipt);
+      expect(await readFile(inboxFile, 'utf8')).toBe(persisted);
+      expect(inboxWrites).toBe(2);
     } finally {
       release.resolve();
     }

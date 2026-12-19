@@ -131,3 +131,23 @@ not counted again.
   coverage observation remains. There is no dedicated test that pauses an
   admitted inbox write while a contact update queues behind it. The existing
   tests cover update-before-admission, receipt-before-update, and restart.
+
+### Final targeted verification of `20e840e`
+
+- Observed verification interval on Dec 19, 2026, 12:20:23–12:21:50 CST
+  (1m 27s elapsed). Codex added the deterministic regression and ran the
+  quality gate. An independent Codex auditor (GPT-6.1 Sol) reviewed the change
+  and reran the targeted checks within that interval. Human active time was
+  not measured. This interval is separate from the original challenge.
+- The added test pauses the first receipt at the inbox commit boundary,
+  queues an SMS contact update, and releases the original email write. It
+  verifies that both changes persist in order and that the lost ACK retry
+  completes with exactly one receipt and unchanged inbox bytes. Existing
+  targeted tests verified update-first fencing and lost ACK replay after
+  restart. README Change 1 and SPEC §9 match both observed orderings.
+- Node v22.24.0 was verified from an isolated, checksum-verified Node.js
+  distribution with pnpm 10.34.9. The targeted test filter (3 passed),
+  `pnpm run typecheck`, `pnpm run build`, `pnpm test` (43 passed across
+  four files), `pnpm run demo` (4 passed), and `git diff --check` all exited 0.
+  The independent review passed with zero findings. Application source,
+  README, and SPEC match `20e840e`.
