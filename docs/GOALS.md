@@ -155,7 +155,7 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
 - **Responsible agent**: Antigravity
 - **Quality gates**:
   - `pnpm typecheck`, `pnpm build`, `pnpm test`, and `pnpm run demo` all exit `0`
-- **Status**: COMPLETED — PR [#4](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/4) merged as `d69fb2f`. The tree matches `d20e93b`. Emerson confirmed successful post-merge CI.
+- **Status**: COMPLETED — PR [#4](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/4) merged as `d69fb2f`. The tree matches `d20e93b`. Both [PR CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50411368764) and [post-merge CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50411875224) passed. The PR opened and CI completed within the reported 17:34:30–17:35:20 delivery window. [Time reconciliation](./WORK_LOG.md#reconciled-time) records the existing allowance.
 - **Completion evidence**:
   - `RED` recorded 5 expected G4 failures in `tests/simulation.test.ts` while all 32 baseline tests remained green.
   - `GREEN` + `VERIFY`: implemented `POST /sim/guests/:guest/mode`, `GET /sim/guests/:guest/inbox`, `GET /bookings/:reservationId/delivery`, verified storage-checking `GET /health`, per-instance `prom-client` `GET /metrics` (7 low-cardinality metrics, no double-counted duplicate ACKs, documented restart semantics), Fastify `routerOptions.maxParamLength: 3072`, and `src/demo/run-demo.ts` (`pnpm demo`).
@@ -181,7 +181,8 @@ One writer per file per goal phase to eliminate merge conflicts and overlapping 
   - `$quality-gate` full table `PASS`
   - Tracked file hygiene check `PASS`
   - Human sign-off by Emerson
-- **Status**: Local checks passed on `d69fb2f`. Independent documentation review passed with risks (zero findings). G5 PR, CI and owner sign-off pending.
+- **Status**: COMPLETED — Emerson merged [PR #5](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/5) at 17:50:44 on Dec 18, 2026 (America/El_Salvador). The verified main commit is `4620ae807b2c3e0c1b79121fd92a61d46cf031cd`. Final submission requires Emerson’s approval.
 - **Completion evidence**
-  - [Work log](./WORK_LOG.md) records G4 reconciliation, clean install, typecheck, build, 38 tests, four demo scenarios and tracked-file checks. [README](../README.md) includes the five required sections.
-  - **Handoff to Antigravity and Emerson** — review the documentation diff against `d69fb2f`. Carry forward the recorded elapsed time and add subsequent review, PR and submission time once. Confirm G5 CI and mergeability on the reviewed branch. Obtain Emerson's explicit approval before merging and separate approval before publication or submission.
+  - [PR CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413062174) passed on `a2314b6`, and [main CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413485645) passed on `4620ae8`. Both logged 38/38 passing tests and 4/4 passing demo scenarios on Node.js 22. The independent G5 documentation review passed with risks and reported zero findings.
+  - Emerson personally confirmed that the frozen install, typecheck, build, 38 automated tests and four demo scenarios passed on the verified main commit.
+  - The [README](../README.md) preserves the five required headings and shows how the API, worker, transport and guest inbox fit together. The [work log](./WORK_LOG.md) records tracked-file hygiene, the G5 delivery interval and Emerson’s additional active G4 and G5 estimates.

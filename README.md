@@ -16,6 +16,20 @@ pnpm run demo
 
 The demo starts its own loopback server on an ephemeral port, uses a temporary data directory and cleans up afterward. It checks normal delivery, offline recovery, a lost ACK and observability. Each delivery includes a lookup using the code from the guest inbox.
 
+### Release verification
+
+Emerson personally verified `4620ae807b2c3e0c1b79121fd92a61d46cf031cd`.
+
+| Command | Result |
+|---|---|
+| `pnpm install --frozen-lockfile` | PASS |
+| `pnpm run typecheck` | PASS |
+| `pnpm run build` | PASS |
+| `pnpm test` | PASS (38/38) |
+| `pnpm run demo` | PASS (4/4) |
+
+Emerson merged [G5 PR #5](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/5) on Dec 18, 2026. The Node.js 22 workflow passed on both the [PR](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413062174) and the [merge commit on main](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413485645).
+
 ### Try the API
 
 Run `pnpm start` after building, or `pnpm dev` for watch mode. Run one server at a time. Defaults are `HOST=127.0.0.1`, `PORT=3000`, `DATA_DIR=./data` and `LOG_LEVEL=info`. Use synthetic data only. Anyone who can reach this demo can inspect bookings and inboxes.
@@ -50,6 +64,18 @@ curl -sS "$base/health"
 curl -sS "$base/metrics"
 ```
 
+## Architecture
+
+```mermaid
+flowchart LR
+    API["Fastify API"] -->|"POST commits before 202 · GET looks up by code"| Store[("bookings.json<br/>Bookings + outbox")]
+    Worker["Delivery worker"] <-->|"Claim due work · persist ACK or retry"| Store
+    Worker -->|"Send with stable message ID"| Transport["Simulated transport"]
+    Transport --> Guest["Guest device simulator"]
+    Guest -->|"Persist once per message ID"| Inbox[("guest-inbox.json")]
+    Guest -.->|"ACK after inbox commit, via transport"| Worker
+```
+
 ## ASSUMPTIONS
 
 - **Single-instance, single-writer local persistence:** Bookings and outbox tasks persist together in `${DATA_DIR}/bookings.json`; the simulated guest consumer persists its inbox independently in `${DATA_DIR}/guest-inbox.json`. Each store serializes writes through its own in-process async mutation queue (`MutationQueue`) using same-directory temp files (`0600`) and `fs.rename`, publishing in-memory state only after rename succeeds. The server and guest consumer share no lock or transaction across delivery. This provides process-restart consistency on a local filesystem, not `fsync` power-loss durability or multi-process coordination.
@@ -76,6 +102,7 @@ curl -sS "$base/metrics"
 - **Antigravity — Gemini Carbon (Medium):** Executed G0 scaffolding (`pnpm`, strict TypeScript, Fastify, Zod, Vitest, `tsx`), configured GitHub Actions Node.js 22 CI and PR merge gates, coordinated G1 independent read-only audit, and implemented G4 (`src/observability/metrics.ts`, `src/routes/simulation.ts`, `src/demo/run-demo.ts`, `tests/simulation.test.ts`, documentation updates, and independent G4 audit).
 - **Codex — GPT-6 & Codex Auditor — GPT-6.1 Sol (Medium):** Implemented and audited G1 (booking management, cryptographic 5-char codes, atomic JSON outbox store), G2 (independent guest inbox, simulator modes, simulated transport, bounded-backoff worker), and G3 (dangling-link/corrupt-file startup hardening, crash/restart recovery T08–T09).
 - **Codex (GPT-6) and independent Codex auditor (GPT-6.1 Sol)** handled G5 clean verification, documentation review and time reconciliation.
+- **Codex** reviewed the final submission documentation against the implementation, Git history and GitHub Actions results, then prepared the documentation-only PR. **Emerson** personally ran the five release checks above.
 
 ## TIME SPENT
 
@@ -90,9 +117,11 @@ The [work log](docs/WORK_LOG.md) counts overlapping reviews once. Figures includ
 | G3 including PR and integration | 9:05 |
 | G4 implementation and audit | 15:39 |
 | G4 owner review and integration | 3:49 |
-| Unallocated difference from the owner's G4 estimate | 0:49 |
+| Allowance already included in the owner's G4 estimate | 0:49 |
+| Additional active G4 work (owner estimate) | 5:00 |
 | G5 local validation, documentation and review | 3:23 |
+| G5 PR delivery and CI verification | 1:58 |
+| Additional active G5 work (owner estimate) | 10:00 |
+| Final documentation and owner time reconciliation (observed interval) | 4:36 |
 
-The itemized G4 checkpoint was **~85m 58s**. Budgeting includes the unallocated difference for a conservative **~86m 47s** entering G5, out of 240 minutes.
-
-At 17:44:27 on Dec 18, G5 local validation and review added **3m 23s**. Estimated cumulative work is **~90m 10s**, leaving **~149m 50s** of the 240-minute budget. Subsequent PR and submission work is excluded.
+The estimated total through final documentation review is **~111m 44s** of 240 minutes, including 15 minutes of additional active work confirmed by Emerson. PR #4’s opening and CI completion fall within the reported 50-second delivery window. The estimate already carries a 49-second G4 allowance, so the window is recorded without a second charge. See the [work log](docs/WORK_LOG.md#reconciled-time) for the calculation.
