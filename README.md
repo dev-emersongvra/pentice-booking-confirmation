@@ -64,6 +64,40 @@ curl -sS "$base/health"
 curl -sS "$base/metrics"
 ```
 
+### Change 1 · Simulated SMS and email
+
+Use a fresh `DATA_DIR` for Change 1. Use a stable opaque guest ID such as `guest-01`
+as the `guest` value in bookings and simulator routes. Set its delivery contact
+before creating a booking, or update it while a confirmation is pending.
+
+```bash
+base=http://127.0.0.1:3000
+guest="$base/sim/guests/guest-01"
+curl -i -X PUT "$guest/contact" -H 'content-type: application/json' \
+  -d '{"channel":"EMAIL","address":"guest@example.test"}'
+curl -i "$base/bookings" -H 'content-type: application/json' \
+  -d '{"reservationId":"R-2001","guest":"guest-01"}'
+curl -i -X PUT "$guest/contact" -H 'content-type: application/json' \
+  -d '{"channel":"SMS","address":"+12025550101"}'
+curl -sS "$guest/inbox"
+```
+
+A successful contact update returns `204`. It applies to that guest's future
+bookings and any confirmation the simulator has yet to accept. Use the
+`OFFLINE` mode before creating the booking and switch to `ONLINE` after the
+update to demonstrate a guaranteed redirect. Without that pause, email may
+already have won the race. Simulated receipts show their actual destination in
+`deliveredTo`. An already received confirmation cannot be recalled. If its ACK
+was lost, retries replay the ACK for the original receipt without creating
+another one.
+
+The inbox store persists contact revisions alongside receipts and serializes
+contact updates with first receipt commits. The booking and outbox file remains
+independent. Legacy files and bookings without explicit contacts keep their
+existing behavior. Once Change 1 writes contact or receipt metadata, the
+submitted build's strict inbox reader cannot open that file. Use synthetic data
+in both channels.
+
 ## Architecture
 
 ```mermaid

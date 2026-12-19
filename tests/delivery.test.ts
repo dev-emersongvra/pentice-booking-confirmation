@@ -95,7 +95,7 @@ describe('reliable confirmation delivery', () => {
     app = buildApp({
       logger: logLines ? { stream: { write: (line: string) => { logLines.push(line); } } } : false,
       dataDir,
-      generateCode: () => generated++ === 0 ? code : 'y8w7e',
+      generateCode: () => [code, 'y8w7e', 'b5k8s'][generated++] ?? 'b5k8s',
       delivery: {
         clock,
         random: () => 0,
@@ -122,6 +122,140 @@ describe('reliable confirmation delivery', () => {
 
   const directTransport: DeliveryOptions['createTransport'] = (device) => ({
     send: (message) => device.receive(message),
+  });
+
+  const guest = 'synthetic-guest';
+  const email = { channel: 'EMAIL', address: 'guest@example.test' } as const;
+  const otherEmail = { channel: 'EMAIL', address: 'updated@example.test' } as const;
+  const sms = { channel: 'SMS', address: '+12025550101' } as const;
+  const message = { guest, reservationId: 'R1', confirmationCode: code, messageId: code };
+
+  function putContact(server: FastifyInstance, contact: unknown) {
+    return server.inject({ method: 'PUT', url: '/sim/guests/synthetic-guest/contact', payload: contact as object });
+  }
+
+  it('routes pending and future bookings to one current guest contact', async () => {
+    const logLines: string[] = [];
+    const { server, device } = await start({}, logLines);
+    expect((await putContact(server, email)).statusCode).toBe(204);
+    await post(server);
+    const updated = await putContact(server, otherEmail);
+    expect(updated.statusCode).toBe(204);
+    expect(updated.body).toBe('');
+    await post(server, 'R2');
+    await post(server, 'R3', 'other-guest');
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.fire(0);
+    await clock.waitFor(0);
+    expect(await device.readInbox('other-guest')).toEqual([
+      expect.objectContaining({ reservationId: 'R3' }),
+    ]);
+    expect((await device.readInbox('other-guest'))[0]).not.toHaveProperty('deliveredTo');
+    expect(await device.readInbox(guest)).toMatchObject([
+      { reservationId: 'R1', deliveredTo: otherEmail },
+      { reservationId: 'R2', deliveredTo: otherEmail },
+    ]);
+    const logs = logLines.join('\n');
+    expect(logs).not.toContain(email.address);
+    expect(logs).not.toContain(otherEmail.address);
+    expect(logs).not.toContain(code);
+  });
+
+  it('rejects an in-flight destination after durable contact changes, even when the address changes back', async () => {
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    const { server, device } = await start({
+      createTransport: (simulator) => new SimulatedTransport(simulator, async () => {
+        entered.resolve();
+        await release.promise;
+      }),
+    });
+    try {
+      expect((await putContact(server, email)).statusCode).toBe(204);
+      await post(server);
+      await clock.fire(0);
+      await entered.promise;
+      expect((await putContact(server, sms)).statusCode).toBe(204);
+      expect((await putContact(server, email)).statusCode).toBe(204);
+      release.resolve();
+      await clock.waitFor(0);
+      expect(await device.readInbox(guest)).toEqual([]);
+      expect((await tasks())[0]).toMatchObject({ status: 'PENDING', lastError: 'stale_contact' });
+      expect((await putContact(server, sms)).statusCode).toBe(204);
+      clock.advance(1_000);
+      await clock.fire(0);
+      await clock.waitFor(0);
+      expect(await device.readInbox(guest)).toMatchObject([{ deliveredTo: sms, messageId: code }]);
+      expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    } finally {
+      release.resolve();
+    }
+  });
+
+  it('replays a lost ACK across a contact change and restart without another visible receipt', async () => {
+    const { server, device } = await start({ createTransport: directTransport });
+    expect((await putContact(server, email)).statusCode).toBe(204);
+    device.setMode(guest, 'DROP_NEXT_ACK');
+    await post(server);
+    await clock.fire(0);
+    await clock.waitFor(0);
+    expect((await tasks())[0]).toMatchObject({ lastError: 'ack_lost' });
+    expect((await putContact(server, sms)).statusCode).toBe(204);
+    await server.close();
+
+    const reopened = await start();
+    expect(await Promise.all([reopened.device.receive(message), reopened.device.receive(message)]))
+      .toEqual([{ messageId: code }, { messageId: code }]);
+    clock.advance(1_000);
+    await clock.fire(0);
+    await clock.waitFor(0);
+    expect(await reopened.device.readInbox(guest)).toMatchObject([{ deliveredTo: email, messageId: code }]);
+    expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+  });
+
+  it('uses the last committed contact after restart and preserves it when an update fails', async () => {
+    const entered = deferred<void>();
+    const { server, device } = await start({
+      createTransport: () => ({
+        async send(_message, signal) {
+          entered.resolve();
+          return new Promise<DeliveryAck>((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+          });
+        },
+      }),
+    });
+    expect((await putContact(server, email)).statusCode).toBe(204);
+    await post(server);
+    await clock.fire(0);
+    await entered.promise;
+    expect((await putContact(server, sms)).statusCode).toBe(204);
+    const revision = device.contactRevision(guest);
+    expect((await putContact(server, sms)).statusCode).toBe(204);
+    expect(device.contactRevision(guest)).toBe(revision);
+    expect((await putContact(server, { ...sms, address: 'invalid' })).statusCode).toBe(400);
+    const inboxFile = join(dataDir, 'guest-inbox.json');
+    const saved = inboxFile + '.saved';
+    await rename(inboxFile, saved);
+    await mkdir(inboxFile);
+    try {
+      const failed = await putContact(server, email);
+      expect(failed.statusCode).toBe(503);
+      expect(failed.body).not.toContain(email.address);
+      expect(device.contactRevision(guest)).toBe(revision);
+    } finally {
+      await rmdir(inboxFile);
+      await rename(saved, inboxFile);
+    }
+    expect((await tasks())[0]).toMatchObject({ status: 'IN_FLIGHT', attempts: 1 });
+    await server.close();
+    const reopened = await start();
+    await clock.fire(0);
+    await clock.waitFor(0);
+    expect(await reopened.device.readInbox(guest)).toMatchObject([{ deliveredTo: sms }]);
+    expect((await tasks())[0]).toMatchObject({ status: 'ACKNOWLEDGED', attempts: 2 });
+    expect((await putContact(reopened.server, email)).statusCode).toBe(204);
   });
 
   it('completes T01/T04 through the inbox without waiting for delivery or logging guest data', async () => {

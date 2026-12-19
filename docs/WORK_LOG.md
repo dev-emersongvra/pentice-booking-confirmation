@@ -99,3 +99,35 @@ The final documentation session adds an observed **4m 36s** through local review
 - Independent review checked the documentation diff, time arithmetic, API and metrics descriptions and tracked filenames. The five required headings, shell syntax of all four README command blocks, local documentation links and `git diff --check` passed.
 - [PR #5 CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413062174) passed on `a2314b63073eb57a4d70550c24a2b17854367c72`. Emerson merged PR #5 at 17:50:44. The merge tree matches that PR head. [Main CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413485645) passed on `4620ae807b2c3e0c1b79121fd92a61d46cf031cd` at 17:51:15. Both runs logged 38 passing tests and four successful demo scenarios.
 - Emerson separately reported personal verification on the verified main commit. Frozen dependency installation, typecheck and build passed, along with all 38 automated tests and all four demo scenarios.
+
+
+## Change 1 — Final technical assessment
+
+This section is separate from the original challenge time and AI totals. All
+times below are Dec 19, 2026 in America/El_Salvador.
+
+| Phase | Observed checkpoints | Elapsed between checkpoints | AI activity |
+|---|---|---:|---|
+| Read-only assessment | 11:51:30–11:52:43 | 1m 13s | Codex traced the outbox and inbox, ran the baseline, and prepared the approved plan. |
+| Implementation and verification | 11:55:34–11:58:35 | 3m 01s | Codex ran RED, implemented the change, refined coverage, and verified the local branch. An independent Codex auditor (GPT-6.1 Sol) reviewed the branch and reran tests inside this interval. |
+
+These are observed intervals through the recorded checkpoints. Active human
+time was not measured. The audit overlapped implementation verification and is
+not counted again.
+
+- The primary checkout blocked creation of `.git/index.lock` (exit 128).
+  A separate local clone from `03fe3dc` was used for `change-1`.
+- RED at 11:56:31 returned exit 1 with four expected missing-route failures and
+  all 38 original tests passing. GREEN returned exit 0 with all 42 tests passing.
+  The original test assertions were preserved.
+- The frozen install initially failed on Node 25.9.0 because Vitest rejected
+  that version. With Node 24.24.0 and pnpm 10.34.9,
+  `pnpm install --frozen-lockfile --store-dir .pnpm-store` (using an absolute
+  path to the clone's store), `pnpm run typecheck`, `pnpm run build`,
+  `pnpm test` (42 across four files), `pnpm run demo` (four scenarios), and
+  `git diff --check` all exited 0.
+- Independent review returned PASS WITH RISKS with zero Critical, High, or
+  Medium findings. The reviewer verified 42 tests and the diff check. One Low
+  coverage observation remains. There is no dedicated test that pauses an
+  admitted inbox write while a contact update queues behind it. The existing
+  tests cover update-before-admission, receipt-before-update, and restart.
