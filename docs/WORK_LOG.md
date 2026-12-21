@@ -151,3 +151,28 @@ not counted again.
   four files), `pnpm run demo` (4 passed), and `git diff --check` all exited 0.
   The independent review passed with zero findings. Application source,
   README, and SPEC match `20e840e`.
+
+### PR #7 delivery and pre-merge verification (Dec 20–21, 2026, America/El_Salvador)
+
+- Observed delivery preparation interval on Dec 20, 2026, 23:42:52–23:44:59 CST
+  (2m 07s elapsed). Antigravity (Gemini Neon, High) initialized remote
+  `change-1` from the verified baseline `03fe3dc` (`main`, `tag: v1.0.0`),
+  created and pushed `change-1-implementation` from `fc889d2` while preserving
+  local `change-1` at `fc889d2`, ran local quality gates, and opened
+  [PR #7](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/7)
+  targeting `change-1`.
+- Local quality gates on `fc889d2` using Node v24.24.0 and pnpm 10.34.9:
+  `pnpm install --frozen-lockfile` (96 packages), `pnpm run typecheck`,
+  `pnpm run build`, `pnpm test` (43 passed across four files), `pnpm run demo`
+  (4/4 scenarios passed, 0 guest/code leaks), and `git diff --check` all
+  exited 0 with a clean working tree.
+- GitHub Actions CI (`.github/workflows/ci.yml`) was not triggered for PR #7
+  because its `push` and `pull_request` branch filters target `main` only.
+  The workflow was intentionally left unmodified and CI is not reported as
+  passed for `change-1`.
+- Recorded Change 1 observed agent intervals through pre-merge delivery
+  preparation total 7m 48s (1m 13s + 3m 01s + 1m 27s + 2m 07s), separate from
+  the original challenge totals. Active human review time was not measured.
+  Following Emerson's explicit approval, this documentation-only work-log
+  update and PR #7 merge started at Dec 21, 2026, 00:07:41 CST; post-merge
+  verification time is recorded separately in the final delivery report.
