@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { guestParamSchema, reservationIdParamSchema } from '../domain/booking.js';
+import { deliveryContactSchema } from '../domain/delivery.js';
 import type { AppMetrics } from '../observability/metrics.js';
 import type { GuestDevice } from '../simulator/guest-device.js';
 import type { BookingRepository } from '../storage/booking-repository.js';
@@ -93,6 +94,26 @@ export function registerSimulationRoutes(app: FastifyInstance, context: Observab
   });
 
   if (!device) return;
+
+  app.put<{ Params: { guest: string } }>('/sim/guests/:guest/contact', {
+    errorHandler(error, request, reply) {
+      if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
+        return reply.code(400).send({ error: 'Invalid contact payload' });
+      }
+      request.log.error({ event: 'storage_error', operation: 'update_guest_contact' }, 'Contact update failed');
+      return reply.code(503).send({ error: 'Contact unavailable' });
+    },
+  }, async (request, reply) => {
+    const guest = guestParamSchema.safeParse(request.params.guest);
+    const contact = z.strictObject({ channel: z.string(), address: z.string().trim() })
+      .pipe(deliveryContactSchema).safeParse(request.body);
+    if (!guest.success || !contact.success) {
+      return reply.code(400).send({ error: 'Invalid guest or contact payload' });
+    }
+
+    await device.setContact(guest.data, contact.data);
+    return reply.code(204).send();
+  });
 
   app.post<{ Params: { guest: string } }>('/sim/guests/:guest/mode', {
     errorHandler(error, request, reply) {

@@ -104,3 +104,27 @@ Prefer a TypeScript demo script (pnpm run demo), using real API/service operatio
 ## 8. Deliberate exclusions
 
 No database, external services, auth/authorization, production access controls, multi-instance scaling, real push/email, elaborate UI, production crash/power-loss durability, advanced queue infrastructure or video required. Update NOT BUILT to reflect what actually shipped or was omitted. A README with verified instructions, trade-offs, honest AI log/time and reproducible checks is higher priority than any optional extra.
+
+## 9. Change 1 — Guest-wide simulated contacts
+
+The existing `guest` field is an opaque, stable guest ID. One profile contact
+per guest applies to future bookings and every confirmation without a durable
+receipt. Existing `messageId` and reservation identity remain independent of
+that contact. Bookings without a configured contact retain the legacy simulator
+behavior.
+
+`PUT /sim/guests/:guest/contact` accepts `channel` (`SMS` or `EMAIL`) and a
+trimmed `address` (international phone number or email, respectively). Return
+`204` after durable commit, `400` on invalid input and sanitized `503` on write
+failure. Repeating the same contact leaves its revision intact.
+
+Capture the guest contact revision before simulated transport latency. At first
+acceptance, compare it with the current revision under the inbox mutation queue,
+where contact updates also commit. A stale attempt creates no receipt and is
+retried through the existing worker backoff. Keep accepted receipts immutable.
+A matching persisted receipt takes precedence over revision checks and can
+replay its ACK after a contact change or restart. A lost ACK is evidence of
+uncertain acknowledgement, and a durable receipt is evidence of acceptance.
+An already received message cannot be recalled. The simulator defines delivery
+as the durable inbox insertion and records the accepted destination on that
+receipt. SMS and email involve no external providers.

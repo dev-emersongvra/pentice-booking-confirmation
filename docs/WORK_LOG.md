@@ -99,3 +99,80 @@ The final documentation session adds an observed **4m 36s** through local review
 - Independent review checked the documentation diff, time arithmetic, API and metrics descriptions and tracked filenames. The five required headings, shell syntax of all four README command blocks, local documentation links and `git diff --check` passed.
 - [PR #5 CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413062174) passed on `a2314b63073eb57a4d70550c24a2b17854367c72`. Emerson merged PR #5 at 17:50:44. The merge tree matches that PR head. [Main CI](https://github.com/dev-emersongvra/pentice-booking-confirmation/actions/runs/50413485645) passed on `4620ae807b2c3e0c1b79121fd92a61d46cf031cd` at 17:51:15. Both runs logged 38 passing tests and four successful demo scenarios.
 - Emerson separately reported personal verification on the verified main commit. Frozen dependency installation, typecheck and build passed, along with all 38 automated tests and all four demo scenarios.
+
+
+## Change 1 — Final technical assessment
+
+This section is separate from the original challenge time and AI totals. All
+times below are Dec 19, 2026 in America/El_Salvador.
+
+| Phase | Observed checkpoints | Elapsed between checkpoints | AI activity |
+|---|---|---:|---|
+| Read-only assessment | 11:51:30–11:52:43 | 1m 13s | Codex traced the outbox and inbox, ran the baseline, and prepared the approved plan. |
+| Implementation and verification | 11:55:34–11:58:35 | 3m 01s | Codex ran RED, implemented the change, refined coverage, and verified the local branch. An independent Codex auditor (GPT-6.1 Sol) reviewed the branch and reran tests inside this interval. |
+
+These are observed intervals through the recorded checkpoints. Active human
+time was not measured. The audit overlapped implementation verification and is
+not counted again.
+
+- The primary checkout blocked creation of `.git/index.lock` (exit 128).
+  A separate local clone from `03fe3dc` was used for `change-1`.
+- RED at 11:56:31 returned exit 1 with four expected missing-route failures and
+  all 38 original tests passing. GREEN returned exit 0 with all 42 tests passing.
+  The original test assertions were preserved.
+- The frozen install initially failed on Node 25.9.0 because Vitest rejected
+  that version. With Node 24.24.0 and pnpm 10.34.9,
+  `pnpm install --frozen-lockfile --store-dir .pnpm-store` (using an absolute
+  path to the clone's store), `pnpm run typecheck`, `pnpm run build`,
+  `pnpm test` (42 across four files), `pnpm run demo` (four scenarios), and
+  `git diff --check` all exited 0.
+- Independent review returned PASS WITH RISKS with zero Critical, High, or
+  Medium findings. The reviewer verified 42 tests and the diff check. One Low
+  coverage observation remains. There is no dedicated test that pauses an
+  admitted inbox write while a contact update queues behind it. The existing
+  tests cover update-before-admission, receipt-before-update, and restart.
+
+### Final targeted verification of `20e840e`
+
+- Observed verification interval on Dec 19, 2026, 12:20:23–12:21:50 CST
+  (1m 27s elapsed). Codex added the deterministic regression and ran the
+  quality gate. An independent Codex auditor (GPT-6.1 Sol) reviewed the change
+  and reran the targeted checks within that interval. Human active time was
+  not measured. This interval is separate from the original challenge.
+- The added test pauses the first receipt at the inbox commit boundary,
+  queues an SMS contact update, and releases the original email write. It
+  verifies that both changes persist in order and that the lost ACK retry
+  completes with exactly one receipt and unchanged inbox bytes. Existing
+  targeted tests verified update-first fencing and lost ACK replay after
+  restart. README Change 1 and SPEC §9 match both observed orderings.
+- Node v22.24.0 was verified from an isolated, checksum-verified Node.js
+  distribution with pnpm 10.34.9. The targeted test filter (3 passed),
+  `pnpm run typecheck`, `pnpm run build`, `pnpm test` (43 passed across
+  four files), `pnpm run demo` (4 passed), and `git diff --check` all exited 0.
+  The independent review passed with zero findings. Application source,
+  README, and SPEC match `20e840e`.
+
+### PR #7 delivery and pre-merge verification (Dec 20–21, 2026, America/El_Salvador)
+
+- Observed delivery preparation interval on Dec 20, 2026, 23:42:52–23:44:59 CST
+  (2m 07s elapsed). Antigravity (Gemini Neon, High) initialized remote
+  `change-1` from the verified baseline `03fe3dc` (`main`, `tag: v1.0.0`),
+  created and pushed `change-1-implementation` from `fc889d2` while preserving
+  local `change-1` at `fc889d2`, ran local quality gates, and opened
+  [PR #7](https://github.com/dev-emersongvra/pentice-booking-confirmation/pull/7)
+  targeting `change-1`.
+- Local quality gates on `fc889d2` using Node v24.24.0 and pnpm 10.34.9:
+  `pnpm install --frozen-lockfile` (96 packages), `pnpm run typecheck`,
+  `pnpm run build`, `pnpm test` (43 passed across four files), `pnpm run demo`
+  (4/4 scenarios passed, 0 guest/code leaks), and `git diff --check` all
+  exited 0 with a clean working tree.
+- GitHub Actions CI (`.github/workflows/ci.yml`) was not triggered for PR #7
+  because its `push` and `pull_request` branch filters target `main` only.
+  The workflow was intentionally left unmodified and CI is not reported as
+  passed for `change-1`.
+- Recorded Change 1 observed agent intervals through pre-merge delivery
+  preparation total 7m 48s (1m 13s + 3m 01s + 1m 27s + 2m 07s), separate from
+  the original challenge totals. Active human review time was not measured.
+  Following Emerson's explicit approval, this documentation-only work-log
+  update and PR #7 merge started at Dec 21, 2026, 00:07:41 CST; post-merge
+  verification time is recorded separately in the final delivery report.

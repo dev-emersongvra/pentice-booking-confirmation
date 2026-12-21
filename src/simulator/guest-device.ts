@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { DeliveryFailure, type DeliveryAck, type DeliveryMessage } from '../domain/delivery.js';
+import { DeliveryFailure, type DeliveryAck, type DeliveryContact, type DeliveryMessage } from '../domain/delivery.js';
 import type { AppMetrics } from '../observability/metrics.js';
 import type { GuestInbox } from '../storage/guest-inbox.js';
 
@@ -24,17 +24,26 @@ export class GuestDevice {
     return this.inbox.read(guest);
   }
 
-  async receive(message: DeliveryMessage): Promise<DeliveryAck> {
+  setContact(guest: string, contact: DeliveryContact): Promise<void> {
+    return this.inbox.setContact(guest, contact);
+  }
+
+  contactRevision(guest: string): number {
+    return this.inbox.contactRevision(guest);
+  }
+
+  async receive(message: DeliveryMessage, expectedRevision = this.contactRevision(message.guest)): Promise<DeliveryAck> {
     const setting = this.modes.get(message.guest);
     if (setting?.mode === 'OFFLINE') throw new DeliveryFailure('offline');
 
     let result: Awaited<ReturnType<GuestInbox['accept']>>;
     try {
-      result = await this.inbox.accept(message, new Date(this.now()).toISOString());
+      result = await this.inbox.accept(message, new Date(this.now()).toISOString(), expectedRevision);
     } catch {
       this.logger.error({ event: 'storage_error', operation: 'accept_inbox_message' }, 'Inbox write failed');
       throw new DeliveryFailure('inbox_storage');
     }
+    if (result === 'stale_contact') throw new DeliveryFailure(result);
     if (result === 'conflict') throw new DeliveryFailure('message_conflict');
     if (result === 'duplicate') {
       this.logger.info({ event: 'duplicate_suppressed' }, 'Duplicate confirmation suppressed');
